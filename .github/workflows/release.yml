@@ -63,7 +63,7 @@ jobs:
         run: |
           set -e
           whl=$(ls dist/*.whl); sdist=$(ls dist/*.tar.gz)
-          python -m zipfile -l "$whl" | grep -E '\.dist-info/licenses/LICENSE$'
+          python -m zipfile -l "$whl" | grep -E '\.dist-info/licenses/LICENSE[[:space:]]'
           tar -tzf "$sdist" | grep -E '^[^/]+/LICENSE$'
           python -m zipfile -e "$whl" /tmp/whl
           grep -E '^License-Expression: MIT$' /tmp/whl/*.dist-info/METADATA
