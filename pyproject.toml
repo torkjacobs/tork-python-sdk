@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "tork-governance"
 version = "0.28.0"
 description = "On-device AI governance with PII detection and local audit receipts"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     {name = "Tork Network", email = "developers@tork.network"}
 ]
@@ -15,7 +16,6 @@ keywords = ["ai", "governance", "pii", "privacy", "security", "llm", "langchain"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
@@ -59,8 +59,8 @@ dev = [
 [project.urls]
 Homepage = "https://tork.network"
 Documentation = "https://docs.tork.network"
-Repository = "https://github.com/torknetwork/tork-governance-python"
-Changelog = "https://github.com/torknetwork/tork-governance-python/blob/main/CHANGELOG.md"
+Repository = "https://github.com/torkjacobs/tork-python-sdk"
+Changelog = "https://github.com/torkjacobs/tork-python-sdk/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["."]
