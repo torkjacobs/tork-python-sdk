@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.28.0] - 2026-10-03
 
+### Packaging
+- **MIT `LICENSE` file now ships in the sdist and the wheel.** The package said
+  MIT in its metadata but carried no licence text. Metadata moves to the PEP 639
+  form (`license = "MIT"`, `license-files = ["LICENSE"]`, `License-Expression: MIT`);
+  the deprecated licence classifier is removed. Build backend now needs
+  `setuptools>=77`.
+- **Signed provenance on PyPI.** New `.github/workflows/release.yml` publishes
+  with Trusted Publishing (OIDC, no stored API token) and PEP 740 attestations,
+  so each file on PyPI shows which repository and workflow built it. It checks
+  that the release tag matches the version and that LICENSE is in both files.
+- Project URLs now point at the real repository (`torkjacobs/tork-python-sdk`);
+  the old `torknetwork/tork-governance-python` links returned 404.
+
 ### Added
 - **Agent telemetry on the attestation request.** `govern(agent_id=..., agent_role=...,
   session_id=..., session_turn=...)` already accepted these and kept them on the local
