@@ -1,6 +1,8 @@
 """Optional agent telemetry on the governance call: agent_id, agent_role,
-session_id, session_turn. Passed through to the attestation request when set,
-omitted entirely when not. urllib.request.urlopen is always monkeypatched."""
+session_id, session_turn. Passed through to the attestation request when set.
+session_id defaults to the client instance id when omitted; the other fields
+are omitted entirely when not set. urllib.request.urlopen is always
+monkeypatched."""
 
 import json
 
@@ -55,8 +57,14 @@ def test_all_four_fields_sent_when_set(captured):
 
 
 def test_fields_omitted_when_not_set(captured):
-    _govern()
-    assert not any(f in captured[0] for f in FIELDS)
+    tork = Tork(api_key="tork_sk_live_test")
+    result = tork.govern("Contact me at test@example.com")
+    assert result.report.wait(5) is True
+    body = captured[0]
+    # session_id is always sent: the instance default when the caller omits it.
+    assert body["session_id"] == tork.session_id
+    for f in ("agent_id", "agent_role", "session_turn"):
+        assert f not in body
 
 
 def test_only_set_fields_are_sent(captured):
@@ -79,9 +87,11 @@ def test_fields_not_in_canonical_json(captured):
 
 
 def test_local_result_carries_session_context():
-    result = Tork().govern("hello", agent_id="a1", session_turn=2)
+    tork = Tork()
+    result = tork.govern("hello", agent_id="a1", session_turn=2)
     assert result.session_context.agent_id == "a1"
     assert result.receipt.session_context.session_turn == 2
+    assert result.session_context.session_id == tork.session_id
 
 
 @pytest.mark.parametrize("bad", ["3", 1.5, True])

@@ -164,9 +164,15 @@ class TestRequestBodyContract:
         body = json.loads(raw_body)
 
         assert set(body.keys()) == {
-            "client_event_id", "action", "canonical_json",
-            "fingerprint_salt", "fingerprint", "decided_at",
+            "client_event_id",
+            "action",
+            "canonical_json",
+            "fingerprint_salt",
+            "fingerprint",
+            "decided_at",
+            "session_id",
         }
+        assert body["session_id"] == tork.session_id
         # No content/output/PII-value fields anywhere in the payload.
         assert "content" not in body
         assert "input" not in body
