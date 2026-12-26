@@ -369,6 +369,11 @@ def generate_receipt_id() -> str:
     return f"rcpt_{secrets.token_hex(16)}"
 
 
+def generate_session_id() -> str:
+    """Generate a random session ID for one Tork client instance."""
+    return f"sess_{secrets.token_hex(16)}"
+
+
 def _stable_stringify(value, seen: Optional[Set[int]] = None) -> str:
     """Deterministic serialisation for hashing a tool-result payload: dict
     keys sorted, so two structurally identical payloads always hash the
@@ -616,8 +621,9 @@ def _attempt_attestation_once(
         "fingerprint": fingerprint,
         "decided_at": decided_at,
     }
-    # Optional agent telemetry: sent only when set, omitted otherwise, so a
-    # call that passes none produces a byte-identical request to before.
+    # Agent telemetry: sent only when set. session_id is always set on
+    # client-governed calls (the instance default, or a caller override);
+    # agent_id, agent_role, and session_turn stay omitted unless supplied.
     if session_context is not None:
         for key in ("agent_id", "agent_role", "session_id", "session_turn"):
             value = getattr(session_context, key)
@@ -931,6 +937,38 @@ class Tork:
             'total_processing_ns': 0,
             'action_counts': {action: 0 for action in GovernanceAction}
         }
+        # One random session id per client instance. govern() and
+        # scan_tool_result() use it whenever the caller does not supply
+        # session_id; a supplied value always wins. agent_id and
+        # session_turn are never invented here.
+        self.session_id = generate_session_id()
+
+    def _resolve_session_id(self, session_id: Optional[str]) -> str:
+        """Caller-supplied session_id wins; otherwise the instance default."""
+        if session_id is not None:
+            return session_id
+        return self.session_id
+
+    def _session_context(
+        self,
+        *,
+        agent_id: Optional[str] = None,
+        agent_role: Optional[str] = None,
+        session_id: Optional[str] = None,
+        session_turn: Optional[int] = None,
+    ) -> SessionContext:
+        """Build session context for a governed call.
+
+        session_id is always present (override or instance default).
+        agent_id, agent_role, and session_turn are copied only when the
+        caller supplied them.
+        """
+        return SessionContext(
+            agent_id=agent_id,
+            agent_role=agent_role,
+            session_id=self._resolve_session_id(session_id),
+            session_turn=session_turn,
+        )
 
     def govern(
         self,
@@ -951,7 +989,8 @@ class Tork:
             industry: Optional industry profile to activate (e.g. "healthcare", "finance", "legal")
             agent_id: Optional identifier for the agent making the call
             agent_role: Optional role of the agent ("planner", "worker", or "judge")
-            session_id: Optional identifier that groups all calls from the same agent session
+            session_id: Optional identifier that groups all calls from the same agent session.
+                When omitted, this client's instance session id is used.
             session_turn: Optional position in the conversation (1, 2, 3...)
 
         Returns:
@@ -979,15 +1018,14 @@ class Tork:
 
         processing_time_ns = time.time_ns() - start_time
 
-        # Build session context if any agent/session fields are provided
-        session_context = None
-        if any(v is not None for v in (agent_id, agent_role, session_id, session_turn)):
-            session_context = SessionContext(
-                agent_id=agent_id,
-                agent_role=agent_role,
-                session_id=session_id,
-                session_turn=session_turn,
-            )
+        # session_id is always recorded: the caller's value, or this
+        # instance's default. Other telemetry fields stay unset unless given.
+        session_context = self._session_context(
+            agent_id=agent_id,
+            agent_role=agent_role,
+            session_id=session_id,
+            session_turn=session_turn,
+        )
 
         # Generate receipt
         receipt = Receipt(
@@ -1112,6 +1150,7 @@ class Tork:
         block_on_injection: bool = False,
         custom_patterns: Optional[Dict[str, Pattern]] = None,
         max_depth: int = 32,
+        session_id: Optional[str] = None,
     ):
         """Scan a tool result (MCP server response, or any external system's
         output) for PII and prompt injection BEFORE it is appended to model
@@ -1134,6 +1173,10 @@ class Tork:
         Returns an object with the same four fields as the standalone
         `scan_tool_result()` function (`sanitized`, `findings`, `blocked`,
         `reason`), plus `receipt` and `report`.
+
+        session_id: Optional identifier that groups this scan with other
+        calls from the same session. When omitted, this client's instance
+        session id is used. A supplied value always wins.
         """
         # Imported here, not at module scope: tool_result_scan imports
         # PIIType/detect_pii from this module, so a top-level import here
@@ -1189,6 +1232,8 @@ class Tork:
 
         processing_time_ns = time.time_ns() - start_time
 
+        session_context = self._session_context(session_id=session_id)
+
         # Hashes, not content: hash_text is SHA256, so neither the payload
         # nor the sanitized copy is recoverable from the receipt. A blocked
         # scan has no output to hash and records the hash of the empty
@@ -1201,6 +1246,7 @@ class Tork:
             action=action,
             policy_version=self.config.policy_version,
             processing_time_ns=processing_time_ns,
+            session_context=session_context,
             tool_result_scan=build_tool_result_scan_block(
                 tool_name=tool_name,
                 server_uri=server_uri,
@@ -1229,6 +1275,7 @@ class Tork:
             pii_types=pii_types,
             pii_count=pii_count,
             client_event_id=receipt.receipt_id,
+            session_context=session_context,
         )
 
         return GovernedToolResultScanResult(

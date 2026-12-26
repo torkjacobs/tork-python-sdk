@@ -375,6 +375,12 @@ report.wait(timeout=5)
 a conversation: `agent_id`, `agent_role`, `session_id` and `session_turn` (an
 `int`; a non-int raises `TypeError`).
 
+Each `Tork` instance generates one random `session_id` (`tork.session_id`). A
+call that omits `session_id` uses that instance id on the receipt and, when
+reporting is on, on the attestation request. A supplied `session_id` always
+wins. `agent_id` and `session_turn` are never filled in automatically.
+`scan_tool_result()` follows the same rule.
+
 ```python
 result = tork.govern(
     "Summarise the customer record",
@@ -387,9 +393,9 @@ result.session_context.session_turn  # 3, also on result.receipt.session_context
 ```
 
 When an `api_key` is configured, the fields that are set are sent with the
-attestation request; fields you leave out are omitted from it entirely, so a call
-that passes none sends exactly what it sent before. They are not part of the
-canonical JSON or the fingerprint.
+attestation request. `session_id` is always set (instance default or override).
+`agent_id`, `agent_role`, and `session_turn` are omitted when you leave them
+out. They are not part of the canonical JSON or the fingerprint.
 
 ## Scanning tool results
 
